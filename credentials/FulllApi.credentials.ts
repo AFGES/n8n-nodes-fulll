@@ -1,10 +1,52 @@
 import type {
 	IAuthenticateGeneric,
+	ICredentialDataDecryptedObject,
 	ICredentialTestRequest,
 	ICredentialType,
+	IDataObject,
+	IHttpRequestHelper,
 	INodeProperties,
 	Icon,
 } from 'n8n-workflow';
+
+export interface FulllTokens {
+	accessToken: string;
+	refreshToken: string;
+}
+
+export const REFRESH_CACHE_TTL_MS = 5 * 60 * 1000;
+
+const REFRESH_REJECTED =
+	'Fulll rejected the refresh token. Generate a new token pair in the Fulll application and update the credential.';
+
+// Keyed by the refresh token being spent: Fulll rotates it on every refresh, so concurrent
+// executions must share one call, and late ones holding the old token get the new pair.
+// shortcut: per-process only, queue-mode workers can still race (they get REFRESH_REJECTED).
+const refreshCache = new Map<string, { promise: Promise<FulllTokens>; expiresAt: number }>();
+
+export function dedupedRefresh(
+	refreshToken: string,
+	refresh: () => Promise<FulllTokens>,
+): Promise<FulllTokens> {
+	const now = Date.now();
+	for (const [key, entry] of refreshCache) {
+		if (entry.expiresAt <= now) refreshCache.delete(key);
+	}
+	const hit = refreshCache.get(refreshToken);
+	if (hit) return hit.promise;
+
+	const entry = { promise: refresh(), expiresAt: Infinity };
+	refreshCache.set(refreshToken, entry);
+	entry.promise.then(
+		() => {
+			entry.expiresAt = Date.now() + REFRESH_CACHE_TTL_MS;
+		},
+		() => {
+			refreshCache.delete(refreshToken);
+		},
+	);
+	return entry.promise;
+}
 
 export class FulllApi implements ICredentialType {
 	name = 'fulllApi';
@@ -66,6 +108,7 @@ export class FulllApi implements ICredentialType {
 			type: 'string',
 			typeOptions: {
 				password: true,
+				expirable: true,
 			},
 			default: '',
 			required: true,
@@ -84,6 +127,33 @@ export class FulllApi implements ICredentialType {
 				'Refresh token generated in the Fulll platform. Use the Refresh Token operation to obtain new tokens.',
 		},
 	];
+
+	async preAuthentication(
+		this: IHttpRequestHelper,
+		credentials: ICredentialDataDecryptedObject,
+	): Promise<IDataObject> {
+		const tokens = await dedupedRefresh(credentials.refreshToken as string, async () => {
+			let res: { access_token?: string; refresh_token?: string };
+			try {
+				res = await this.helpers.httpRequest({
+					method: 'POST',
+					url: `${credentials.environment as string}/cred/oauth2/token`,
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: new URLSearchParams({
+						grant_type: 'refresh_token',
+						client_id: credentials.clientId as string,
+						client_secret: credentials.clientSecret as string,
+						refresh_token: credentials.refreshToken as string,
+					}).toString(),
+				});
+			} catch {
+				throw new Error(REFRESH_REJECTED);
+			}
+			if (!res.access_token || !res.refresh_token) throw new Error(REFRESH_REJECTED);
+			return { accessToken: res.access_token, refreshToken: res.refresh_token };
+		});
+		return { ...tokens };
+	}
 
 	authenticate: IAuthenticateGeneric = {
 		type: 'generic',

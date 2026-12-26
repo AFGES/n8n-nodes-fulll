@@ -28,7 +28,8 @@
 		"check:fix": "vp check --fix",
 		"format": "vp fmt",
 		"release": "release-it",
-		"prepublishOnly": "n8n-node prerelease"
+		"prepublishOnly": "n8n-node prerelease",
+		"test": "vp test"
 	},
 	"files": [
 		"dist"
