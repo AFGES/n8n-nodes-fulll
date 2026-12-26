@@ -41,12 +41,12 @@ Le nœud utilise des identifiants **Fulll API** (intégration personnalisée, je
 
 1. Créez une application dans le store de la plateforme Fulll et récupérez le **Client ID**
    et le **Client Secret**.
-2. Générez un **Access Token** (valide 2 heures) et un **Refresh Token** dans la plateforme Fulll.
+2. Générez un **Refresh Token** dans la plateforme Fulll (l'Access Token n'est pas nécessaire : il est obtenu automatiquement).
 3. Dans n8n, créez des identifiants **Fulll API** et renseignez :
    - **Environment** : _Production Fulll_ ou _Production Inexweb_ ;
    - **Client ID** et **Client Secret** ;
    - **Company ID** : identifiant du dossier, envoyé dans l'en-tête `X-Company` ;
-   - **Access Token** et **Refresh Token**.
+   - **Refresh Token**.
 
 Les identifiants sont validés via un appel à `GET /cred/v1/access/companies.json`.
 Les jetons sont rafraîchis automatiquement à leur expiration.
@@ -140,12 +140,12 @@ The node uses **Fulll API** credentials (custom integration, _Bearer_ token).
 
 1. Create an application in the Fulll platform store and get its **Client ID** and
    **Client Secret**.
-2. Generate an **Access Token** (valid for 2 hours) and a **Refresh Token** in the Fulll platform.
+2. Generate a **Refresh Token** in the Fulll platform (no Access Token needed: it is obtained automatically).
 3. In n8n, create **Fulll API** credentials and fill in:
    - **Environment**: _Production Fulll_ or _Production Inexweb_;
    - **Client ID** and **Client Secret**;
    - **Company ID**: company identifier, sent in the `X-Company` header;
-   - **Access Token** and **Refresh Token**.
+   - **Refresh Token**.
 
 Credentials are validated with a call to `GET /cred/v1/access/companies.json`.
 Tokens are refreshed automatically when they expire.

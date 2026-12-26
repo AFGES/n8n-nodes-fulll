@@ -45,6 +45,18 @@ describe('dedupedRefresh', () => {
 		expect(refresh).toHaveBeenCalledTimes(2);
 	});
 
+	it('follows the rotation chain for late callers', async () => {
+		const r3 = { accessToken: 'a3', refreshToken: 'r-chain-3' };
+		await dedupedRefresh('r-chain-1', async () => ({
+			accessToken: 'a2',
+			refreshToken: 'r-chain-2',
+		}));
+		await dedupedRefresh('r-chain-2', async () => r3);
+		const refresh = vi.fn();
+		expect(await dedupedRefresh('r-chain-1', refresh)).toEqual(r3);
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
 	it('does not cache failures', async () => {
 		const refresh = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(pair);
 		await expect(dedupedRefresh('r-fail', refresh)).rejects.toThrow('boom');
@@ -77,7 +89,22 @@ describe('preAuthentication', () => {
 	});
 
 	it('wraps HTTP errors with the clear message', async () => {
-		const httpRequest = vi.fn().mockRejectedValue(new Error('400 invalid_grant'));
+		const httpRequest = vi
+			.fn()
+			.mockRejectedValue(Object.assign(new Error('invalid_grant'), { response: { status: 400 } }));
 		await expect(call(httpRequest, { ...creds, refreshToken: 'r-http' })).rejects.toThrow(ERR);
 	});
+
+	it('keeps the cause for non-rejection errors', async () => {
+		const httpRequest = vi
+			.fn()
+			.mockRejectedValue(Object.assign(new Error('Bad Gateway'), { response: { status: 502 } }));
+		const p = call(httpRequest, { ...creds, refreshToken: 'r-502' });
+		await expect(p).rejects.toThrow('Fulll token refresh failed: Bad Gateway');
+	});
+});
+
+it('exposes the expirable access token as a hidden field, as n8n requires', () => {
+	const expirable = new FulllApi().properties.filter((p) => p.typeOptions?.expirable);
+	expect(expirable.map((p) => [p.name, p.type])).toEqual([['accessToken', 'hidden']]);
 });

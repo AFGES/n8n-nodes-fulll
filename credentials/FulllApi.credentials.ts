@@ -24,7 +24,7 @@ const REFRESH_REJECTED =
 // shortcut: per-process only, queue-mode workers can still race (they get REFRESH_REJECTED).
 const refreshCache = new Map<string, { promise: Promise<FulllTokens>; expiresAt: number }>();
 
-export function dedupedRefresh(
+export async function dedupedRefresh(
 	refreshToken: string,
 	refresh: () => Promise<FulllTokens>,
 ): Promise<FulllTokens> {
@@ -32,20 +32,35 @@ export function dedupedRefresh(
 	for (const [key, entry] of refreshCache) {
 		if (entry.expiresAt <= now) refreshCache.delete(key);
 	}
-	const hit = refreshCache.get(refreshToken);
-	if (hit) return hit.promise;
+	let entry = refreshCache.get(refreshToken);
+	if (!entry) {
+		const created = { promise: refresh(), expiresAt: Infinity };
+		refreshCache.set(refreshToken, created);
+		created.promise.then(
+			() => {
+				created.expiresAt = Date.now() + REFRESH_CACHE_TTL_MS;
+			},
+			() => {
+				refreshCache.delete(refreshToken);
+			},
+		);
+		entry = created;
+	}
+	return latestOf(refreshToken, await entry.promise);
+}
 
-	const entry = { promise: refresh(), expiresAt: Infinity };
-	refreshCache.set(refreshToken, entry);
-	entry.promise.then(
-		() => {
-			entry.expiresAt = Date.now() + REFRESH_CACHE_TTL_MS;
-		},
-		() => {
-			refreshCache.delete(refreshToken);
-		},
-	);
-	return entry.promise;
+// A late caller holding an old token must get the newest pair, never an already-spent one.
+async function latestOf(spent: string, tokens: FulllTokens): Promise<FulllTokens> {
+	const seen = new Set([spent]);
+	for (
+		let next = refreshCache.get(tokens.refreshToken);
+		next && !seen.has(tokens.refreshToken);
+		next = refreshCache.get(tokens.refreshToken)
+	) {
+		seen.add(tokens.refreshToken);
+		tokens = await next.promise;
+	}
+	return tokens;
 }
 
 export class FulllApi implements ICredentialType {
@@ -105,15 +120,13 @@ export class FulllApi implements ICredentialType {
 		{
 			displayName: 'Access Token',
 			name: 'accessToken',
-			type: 'string',
+			// n8n only runs preAuthentication for a hidden expirable field; empty means "refresh now"
+			type: 'hidden',
 			typeOptions: {
 				password: true,
 				expirable: true,
 			},
 			default: '',
-			required: true,
-			description:
-				'Token generated in the Fulll application. Refreshed automatically when it expires.',
 		},
 		{
 			displayName: 'Refresh Token',
@@ -147,8 +160,11 @@ export class FulllApi implements ICredentialType {
 						refresh_token: credentials.refreshToken as string,
 					}).toString(),
 				});
-			} catch {
-				throw new Error(REFRESH_REJECTED);
+			} catch (error) {
+				// Only an auth rejection means the pair is dead; keep the cause for anything else.
+				const status = Number(error?.response?.status ?? error?.httpCode);
+				if (status === 400 || status === 401) throw new Error(REFRESH_REJECTED);
+				throw new Error(`Fulll token refresh failed: ${error?.message ?? String(error)}`);
 			}
 			if (!res.access_token || !res.refresh_token) throw new Error(REFRESH_REJECTED);
 			return { accessToken: res.access_token, refreshToken: res.refresh_token };
