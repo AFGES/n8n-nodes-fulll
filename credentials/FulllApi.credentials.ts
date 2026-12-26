@@ -112,7 +112,8 @@ export class FulllApi implements ICredentialType {
 			},
 			default: '',
 			required: true,
-			description: 'Token generated in the Fulll platform. Valid for 2 hours.',
+			description:
+				'Token generated in the Fulll application. Refreshed automatically when it expires.',
 		},
 		{
 			displayName: 'Refresh Token',
@@ -124,7 +125,7 @@ export class FulllApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Refresh token generated in the Fulll platform. Use the Refresh Token operation to obtain new tokens.',
+				'Refresh token generated in the Fulll application. Replaced automatically on each refresh.',
 		},
 	];
 

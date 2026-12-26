@@ -14,7 +14,6 @@ import { fiscalYearDescription } from './resources/fiscalYear';
 import { paymentTypeDescription } from './resources/paymentType';
 import { preferencesDescription } from './resources/preferences';
 import { providerDescription } from './resources/provider';
-import { tokenDescription } from './resources/token';
 import { userDescription } from './resources/user';
 
 export class Fulll implements INodeType {
@@ -108,10 +107,6 @@ export class Fulll implements INodeType {
 						value: 'provider',
 					},
 					{
-						name: 'Token',
-						value: 'token',
-					},
-					{
 						name: 'User',
 						value: 'user',
 					},
@@ -133,7 +128,6 @@ export class Fulll implements INodeType {
 			...paymentTypeDescription,
 			...preferencesDescription,
 			...providerDescription,
-			...tokenDescription,
 			...userDescription,
 		],
 	};

@@ -49,7 +49,7 @@ Le nœud utilise des identifiants **Fulll API** (intégration personnalisée, je
    - **Access Token** et **Refresh Token**.
 
 Les identifiants sont validés via un appel à `GET /cred/v1/access/companies.json`.
-Utilisez l'opération **Token → Refresh Token** pour obtenir de nouveaux jetons.
+Les jetons sont rafraîchis automatiquement à leur expiration.
 
 ### Opérations
 
@@ -70,7 +70,6 @@ Utilisez l'opération **Token → Refresh Token** pour obtenir de nouveaux jeton
 | **Mode de paiement** (Payment Type) | Get Many                                                                                                                                        |
 | **Préférences** (Preferences)       | Get                                                                                                                                             |
 | **Fournisseur** (Provider)          | Get Many · Create · Get Counterparts                                                                                                            |
-| **Jeton** (Token)                   | Refresh Token                                                                                                                                   |
 | **Utilisateur** (User)              | Get Many · Check Access                                                                                                                         |
 
 ### Fonctionnalités
@@ -149,7 +148,7 @@ The node uses **Fulll API** credentials (custom integration, _Bearer_ token).
    - **Access Token** and **Refresh Token**.
 
 Credentials are validated with a call to `GET /cred/v1/access/companies.json`.
-Use the **Token → Refresh Token** operation to obtain new tokens.
+Tokens are refreshed automatically when they expire.
 
 ### Operations
 
@@ -170,7 +169,6 @@ Use the **Token → Refresh Token** operation to obtain new tokens.
 | **Payment Type** | Get Many                                                                                                                                        |
 | **Preferences**  | Get                                                                                                                                             |
 | **Provider**     | Get Many · Create · Get Counterparts                                                                                                            |
-| **Token**        | Refresh Token                                                                                                                                   |
 | **User**         | Get Many · Check Access                                                                                                                         |
 
 ### Features
